@@ -4,5 +4,9 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22" },
-  "scripts": { "start": "node server.mjs" }
+  "scripts": {
+    "start": "node server.mjs",
+    "desktop:build": "node desktop/build.mjs",
+    "desktop": "node launch.mjs"
+  }
 }

@@ -265,17 +265,30 @@ export function candleChart(canvas, ohlc, hint, tools, volumeStatus) {
         labels.push({ height, color, caption: `${caption} ${price.toFixed(digits)}`, entry });
       }
     }
-    const occupied = [];
     labels.sort((first, second) => Number(second.entry) - Number(first.entry));
-    for (const { height, color, caption } of labels) {
-      if (occupied.some(position => Math.abs(position - height) < 15)) continue;
-      const tagWidth = ctx.measureText(caption).width + 10;
-      const leftEdge = right - tagWidth - 5;
-      const tagY = clamp(height - 17, top, priceBottom - 16);
-      ctx.fillStyle = '#202b40';
-      ctx.fillRect(leftEdge, tagY, tagWidth, 15);
-      label(caption, leftEdge + 5, tagY + 11, color);
-      occupied.push(height);
+    return labels;
+  }
+
+  function drawPriceTags(tags, layout, width) {
+    const { right, top, priceBottom } = layout;
+    const gap = 19;
+    const first = top + 8;
+    const last = priceBottom - 8;
+    const placed = [];
+    for (const tag of tags) {
+      const desired = clamp(tag.height, first, last);
+      const candidates = [desired, ...placed.flatMap(other => [other.center - gap, other.center + gap])];
+      const center = candidates
+        .filter(candidate => candidate >= first && candidate <= last && placed.every(other => Math.abs(other.center - candidate) >= gap - .01))
+        .sort((a, b) => Math.abs(a - desired) - Math.abs(b - desired))[0];
+      if (center !== undefined) placed.push({ ...tag, center });
+    }
+
+    for (const { height, center, color, caption, background = '#202b40' } of placed) {
+      if (Math.abs(height - center) > .5) line(right, height, right + 6, center, color);
+      ctx.fillStyle = background;
+      ctx.fillRect(right + 6, center - 8, width - right - 6, 16);
+      label(caption, right + 10, center + 4, color);
     }
   }
 
@@ -297,7 +310,11 @@ export function candleChart(canvas, ohlc, hint, tools, volumeStatus) {
     ctx.lineWidth = 1;
 
     const left = 9;
-    const right = width - 65;
+    const axisWidth = positions.reduce((maximum, position) => {
+      const sample = Math.max(position.entry, position.stopLoss ?? 0, position.takeProfit ?? 0);
+      return Math.max(maximum, ctx.measureText(`Вход ${sample.toFixed(digits)}`).width + 15);
+    }, 65);
+    const right = width - axisWidth;
     const top = 36;
     const bottom = height - 27;
     const volumeBottom = indicators.rsi ? bottom - clamp((bottom - top) * .25, 54, 95) : bottom;
@@ -360,17 +377,16 @@ export function candleChart(canvas, ohlc, hint, tools, volumeStatus) {
       ctx.fillRect(coordinate - barWidth / 2, Math.min(open, close), barWidth, Math.max(Math.abs(close - open), 1.4));
     }
     for (const name of overlay) plot(computed[name], from, end, x, y, colors[name]);
+    const tags = [];
     if (currentPrice != null) {
       const priceY = y(currentPrice);
       ctx.setLineDash([4, 4]);
       line(left, priceY, right, priceY, colors.up);
       ctx.setLineDash([]);
-      ctx.fillStyle = '#20624f';
-      ctx.fillRect(right, priceY - 9, width - right, 18);
-      label(currentPrice.toFixed(digits), right + 6, priceY + 4, '#a3f6da');
+      tags.push({ height: priceY, caption: currentPrice.toFixed(digits), color: '#a3f6da', background: '#20624f' });
     }
     drawAnnotations(bounds, cursor && chartPoint(cursor));
-    drawPositions(bounds);
+    tags.push(...drawPositions(bounds));
     const hover = cursor && cursor.x >= left && cursor.x < right && cursor.y >= top && cursor.y < bottom ?
       from + Math.floor((cursor.x - left) / step) : null;
     if (hasVolumePanel) drawVolume(bounds, candles, hover ?? end - 1, barWidth);
@@ -382,9 +398,7 @@ export function candleChart(canvas, ohlc, hint, tools, volumeStatus) {
       line(left, cursor.y, right, cursor.y, colors.crosshair);
       ctx.setLineDash([]);
       if (cursor.y < priceBottom) {
-        ctx.fillStyle = colors.badge;
-        ctx.fillRect(right, cursor.y - 9, width - right, 18);
-        label(priceAt(cursor.y).toFixed(digits), right + 6, cursor.y + 4, colors.label);
+        tags.push({ height: cursor.y, caption: priceAt(cursor.y).toFixed(digits), color: colors.label, background: colors.badge });
       }
       const caption = `${date.format(data[hover].time)} ${clock.format(data[hover].time)}`;
       const tagWidth = ctx.measureText(caption).width + 12;
@@ -393,6 +407,7 @@ export function candleChart(canvas, ohlc, hint, tools, volumeStatus) {
       ctx.fillRect(tagX, bottom + 1, tagWidth, 21);
       label(caption, tagX + 6, bottom + 15, colors.label);
     }
+    drawPriceTags(tags, bounds, width);
     renderOhlc(hover ?? end - 1);
   }
 

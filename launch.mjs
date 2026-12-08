@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const server = fileURLToPath(new URL('./server.mjs', import.meta.url));
+const desktop = fileURLToPath(new URL('./.data/desktop/Ordivelto.exe', import.meta.url));
 const url = 'http://127.0.0.1:4173';
 
 async function terminalStatus() {
@@ -68,8 +69,20 @@ async function openTerminal() {
 }
 
 try {
-  await start();
-  if (!process.argv.includes('--server-only')) await openTerminal();
+  if (process.argv.includes('--server-only')) {
+    await start();
+  } else if (process.argv.includes('--browser')) {
+    await start();
+    await openTerminal();
+  } else {
+    if (!existsSync(desktop)) throw new Error('Сначала соберите окно Ordivelto командой node desktop/build.mjs.');
+    const app = spawn(desktop, [], { detached: true, stdio: 'ignore' });
+    await new Promise((resolve, reject) => {
+      app.once('spawn', resolve);
+      app.once('error', reject);
+    });
+    app.unref();
+  }
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;
