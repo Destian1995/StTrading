@@ -8,6 +8,8 @@ const minimumBars = 8;
 const timezone = 'Europe/Saratov';
 const clock = new Intl.DateTimeFormat('ru-RU', { timeZone: timezone, hour: '2-digit', minute: '2-digit' });
 const date = new Intl.DateTimeFormat('ru-RU', { timeZone: timezone, day: 'numeric', month: 'short' });
+const quantity = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
+const compactQuantity = new Intl.NumberFormat('ru-RU', { notation: 'compact', maximumFractionDigits: 1 });
 const zoomStep = 1.25;
 const periodMillis = { '5m': 300_000, '15m': 900_000, '1h': 3_600_000, '1d': 86_400_000 };
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -76,12 +78,13 @@ function distance(point, a, b) {
   return Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy);
 }
 
-export function candleChart(canvas, ohlc, hint, tools) {
+export function candleChart(canvas, ohlc, hint, tools, volumeStatus) {
   const ctx = canvas.getContext('2d');
   const indicatorKey = 'sttrader-chart-indicators';
   const drawingKey = () => 'sttrader-chart-lines:' + symbol;
   const indicators = { sma: false, ema: false, rsi: false, volume: true, ...stored(indicatorKey, {}) };
   let data = [];
+  let hasVolume = false;
   let positions = [];
   let computed = calculateIndicators(data);
   let live = null;
@@ -191,8 +194,8 @@ export function candleChart(canvas, ohlc, hint, tools) {
   }
 
   function drawRsi(layout, hover) {
-    const { left, right, bottom, priceBottom, x, from, end } = layout;
-    const top = priceBottom + 8;
+    const { left, right, bottom, volumeBottom, x, from, end } = layout;
+    const top = volumeBottom + 8;
     const y = value => top + (100 - value) / 100 * (bottom - top);
     ctx.fillStyle = '#b598fc13';
     ctx.fillRect(left, y(70), right - left, y(30) - y(70));
@@ -200,10 +203,36 @@ export function candleChart(canvas, ohlc, hint, tools) {
       line(left, y(level), right, y(level), colors.grid);
       label(String(level), right + 6, y(level) + 4);
     }
-    line(left, priceBottom, right, priceBottom, colors.grid);
+    line(left, volumeBottom, right, volumeBottom, colors.grid);
     plot(computed.rsi, from, end, x, y, colors.rsi);
     const value = computed.rsi[hover];
     label(`RSI 14  ${value == null ? '—' : value.toFixed(1)}`, left + 6, top + 8, colors.rsi);
+  }
+
+  function drawVolume(layout, candles, hover, width) {
+    const { left, right, priceBottom, volumeBottom, x, from } = layout;
+    const top = priceBottom + 17;
+    const maximum = Math.max(0, ...candles.map(candle => Number.isFinite(candle.volume) ? candle.volume : 0));
+    const base = volumeBottom - 2;
+    line(left, priceBottom, right, priceBottom, colors.grid);
+    line(left, (top + base) / 2, right, (top + base) / 2, colors.grid);
+    for (const [index, candle] of candles.entries()) {
+      if (!(candle.volume > 0) || !Number.isFinite(candle.volume)) continue;
+      const height = Math.max(1, candle.volume / maximum * (base - top));
+      ctx.fillStyle = candle.close >= candle.open ? colors.up : colors.down;
+      ctx.globalAlpha = from + index === hover ? .95 : .58;
+      ctx.fillRect(x(index) - width / 2, base - height, width, height);
+    }
+    ctx.globalAlpha = 1;
+    const value = data[hover]?.volume;
+    const caption = Number.isFinite(value) ? `Объём  ${quantity.format(value)}` : 'Объём  —';
+    label(caption, left + 6, priceBottom + 12, colors.label);
+    if (maximum > 0) label(compactQuantity.format(maximum), right + 6, top + 2);
+    label('0', right + 6, base);
+  }
+
+  function updateVolumeStatus() {
+    if (volumeStatus) volumeStatus.hidden = !indicators.volume || !data.length || hasVolume;
   }
 
   function drawPositions(layout) {
@@ -271,7 +300,9 @@ export function candleChart(canvas, ohlc, hint, tools) {
     const right = width - 65;
     const top = 36;
     const bottom = height - 27;
-    const priceBottom = indicators.rsi ? bottom - clamp((bottom - top) * .25, 54, 95) : bottom;
+    const volumeBottom = indicators.rsi ? bottom - clamp((bottom - top) * .25, 54, 95) : bottom;
+    const hasVolumePanel = indicators.volume && hasVolume;
+    const priceBottom = hasVolumePanel ? volumeBottom - clamp((bottom - top) * .20, 42, 84) : volumeBottom;
     const plotWidth = right - left;
     const plotHeight = priceBottom - top;
     if (plotWidth < 40 || plotHeight < 60) return;
@@ -296,7 +327,7 @@ export function candleChart(canvas, ohlc, hint, tools) {
     const y = price => top + (high - price) / span * plotHeight;
     const priceAt = position => high - (position - top) / plotHeight * span;
     const x = index => left + (index + .5) * step;
-    if (candles.length) bounds = { step, left, right, top, bottom, priceBottom, from, end, x, y, priceAt };
+    if (candles.length) bounds = { step, left, right, top, bottom, priceBottom, volumeBottom, from, end, x, y, priceAt };
 
     for (let i = 0; i <= 5; i++) {
       const vertical = top + i / 5 * plotHeight;
@@ -319,7 +350,6 @@ export function candleChart(canvas, ohlc, hint, tools) {
     }
 
     const barWidth = clamp(step * .65, .75, 12);
-    const maxVolume = Math.max(1, ...candles.map(candle => candle.volume));
     for (const [index, candle] of candles.entries()) {
       const coordinate = x(index);
       const color = candle.close >= candle.open ? colors.up : colors.down;
@@ -328,12 +358,6 @@ export function candleChart(canvas, ohlc, hint, tools) {
       line(coordinate, y(candle.high), coordinate, y(candle.low), color);
       ctx.fillStyle = color;
       ctx.fillRect(coordinate - barWidth / 2, Math.min(open, close), barWidth, Math.max(Math.abs(close - open), 1.4));
-      if (indicators.volume && candle.volume > 0) {
-        const volume = candle.volume / maxVolume * plotHeight * .14;
-        ctx.globalAlpha = .26;
-        ctx.fillRect(coordinate - barWidth / 2, priceBottom - volume, barWidth, volume);
-        ctx.globalAlpha = 1;
-      }
     }
     for (const name of overlay) plot(computed[name], from, end, x, y, colors[name]);
     if (currentPrice != null) {
@@ -349,6 +373,7 @@ export function candleChart(canvas, ohlc, hint, tools) {
     drawPositions(bounds);
     const hover = cursor && cursor.x >= left && cursor.x < right && cursor.y >= top && cursor.y < bottom ?
       from + Math.floor((cursor.x - left) / step) : null;
+    if (hasVolumePanel) drawVolume(bounds, candles, hover ?? end - 1, barWidth);
     if (indicators.rsi) drawRsi(bounds, hover ?? end - 1);
     if (hover !== null) {
       const crossX = x(hover - from);
@@ -493,6 +518,8 @@ export function candleChart(canvas, ohlc, hint, tools) {
       if (data !== candles) {
         data = candles;
         computed = calculateIndicators(data);
+        hasVolume = data.some(candle => Number.isFinite(candle.volume) && candle.volume > 0);
+        updateVolumeStatus();
       }
       live = quote;
       positions = openPositions;
@@ -514,6 +541,7 @@ export function candleChart(canvas, ohlc, hint, tools) {
     setIndicator(name, enabled) {
       indicators[name] = enabled;
       save(indicatorKey, indicators);
+      if (name === 'volume') updateVolumeStatus();
       draw();
     },
   };

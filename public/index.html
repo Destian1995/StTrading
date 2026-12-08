@@ -86,7 +86,7 @@
                 <label><input type="checkbox" data-indicator="sma"> SMA 20</label>
                 <label><input type="checkbox" data-indicator="ema"> EMA 50</label>
                 <label><input type="checkbox" data-indicator="rsi"> RSI 14</label>
-                <label><input type="checkbox" data-indicator="volume" checked> Объём</label>
+                <label><input type="checkbox" data-indicator="volume" checked> Объём свечей</label>
               </div>
             </details>
           </div>
@@ -96,6 +96,7 @@
             <p class="chart-message" id="chart-message">Загрузка графика…</p>
             <div class="ohlc" id="ohlc"></div>
           </div>
+          <p class="chart-volume-status" id="chart-volume-status" hidden>Объём свечей недоступен у источника для этого инструмента.</p>
           <p class="drawing-hint" id="drawing-hint" role="status" hidden></p>
           <div class="chart-footer"><span id="data-source">Источник котировок</span><span id="quote-time">—</span></div>
         </section>
@@ -108,7 +109,7 @@
               <button type="button" class="sell" data-side="sell" aria-pressed="false"><span data-icon="down"></span>Продать</button>
             </div>
             <label class="field">Тип заявки<select id="order-type"><option value="market">Рыночная</option><option value="limit">Лимитная</option><option value="stop">Стоп-заявка</option></select></label>
-            <label class="field">Объём<span class="quantity"><input id="quantity" type="number" step="any" min="0.000001" value="1000" required><span id="quantity-unit">ед. базовой валюты</span></span></label>
+            <label class="field">Объём заявки<span class="quantity"><input id="quantity" type="number" step="any" min="0.000001" value="1000" required><span id="quantity-unit">ед. базовой валюты</span></span></label>
             <label class="field" id="trigger-field" hidden>Цена срабатывания<input id="trigger" type="number" step="any" min="0.000001" placeholder="0.00"></label>
             <details class="protection" id="protection">
               <summary>Стоп-лосс и тейк-профит</summary>

@@ -2,7 +2,7 @@ import { candleChart } from './chart.js';
 import { executionPrice, pointsFromPrice, priceFromPoints } from './contracts.js';
 
 const $ = id => document.getElementById(id);
-const chart = candleChart($('chart'), $('ohlc'), $('drawing-hint'), $('drawing-tools'));
+const chart = candleChart($('chart'), $('ohlc'), $('drawing-hint'), $('drawing-tools'), $('chart-volume-status'));
 const icons = {
   brand: '<path d="M3 16.5l5-5 4 3.5 8-8M15 7h5v5M4 20h16" stroke-width="2.1"/>',
   terminal: '<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8m-4-3v3M7 13l3-3 3 2 4-4"/>',

@@ -131,6 +131,7 @@ input::placeholder { color: var(--dim); }
 .indicator-options label { display: flex; gap: 6px; align-items: center; padding: 4px; cursor: pointer; color: var(--text); font-size: .8rem; }
 .indicator-options input[type=checkbox] { width: 15px; height: 15px; margin: 0; padding: 0; accent-color: var(--accent); }
 .drawing-hint { padding: 6px 13px; color: #cdd1ff; background: #202946; font-size: .78rem; }
+.chart-volume-status { padding: 6px 13px; color: var(--muted); font-size: .78rem; border-top: 1px solid var(--line); }
 .chart-positions { display: flex; gap: 6px; overflow-x: auto; padding: 7px 12px; border-bottom: 1px solid var(--line); scrollbar-width: thin; }
 .chart-position { display: flex; align-items: center; gap: 7px; padding: 3px 7px; border: 1px solid var(--line); border-left: 2px solid #86a9ff; border-radius: 5px; background: var(--input); font-size: .76rem; white-space: nowrap; }
 .chart-position.short { border-left-color: var(--red); }
