@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Локальный демо-терминал для торговли на Forex и фондовом рынке по рыночным котировкам.">
+  <title>Ordivelto · Демо-терминал</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Ordivelto, терминал">
+      <span class="brand-icon" data-icon="brand"></span>
+      <span>Ordi<span class="brand-light">velto</span></span>
+    </a>
+    <nav class="main-nav" aria-label="Разделы">
+      <button class="nav-link active" id="nav-terminal" type="button" aria-current="page"><span data-icon="terminal"></span>Терминал</button>
+      <button class="nav-link" id="nav-accounts" type="button"><span data-icon="wallet"></span>Демо-счета</button>
+    </nav>
+    <div class="top-right">
+      <span class="demo-badge"><i></i> Демо-режим</span>
+      <label class="account-select">
+        <span class="account-icon" data-icon="wallet"></span>
+        <select id="account-select" aria-label="Активный демо-счёт"><option>Загрузка…</option></select>
+      </label>
+    </div>
+  </header>
+
+  <main>
+    <section class="view active" id="terminal-view">
+      <div class="page-header">
+        <div><h1>Торговый терминал</h1><p>Forex и акции · Симуляция сделок по рыночным котировкам</p></div>
+        <button class="primary new-account" type="button"><span data-icon="plus"></span>Новый счёт</button>
+      </div>
+
+      <section id="metrics" class="metrics" aria-label="Показатели счёта">
+        <div class="metric"><span class="metric-icon" data-icon="wallet"></span><div><span class="metric-label">Баланс</span><strong id="balance">—</strong></div></div>
+        <div class="metric"><span class="metric-icon" data-icon="layers"></span><div><span class="metric-label">Средства</span><strong id="equity">—</strong></div></div>
+        <div class="metric"><span class="metric-icon" data-icon="pie"></span><div><span class="metric-label">Свободные средства</span><strong id="available">—</strong></div></div>
+        <div class="metric"><span class="metric-icon" data-icon="activity"></span><div><span class="metric-label">Открытый P/L</span><strong id="pnl">—</strong></div></div>
+      </section>
+
+      <div class="workspace">
+        <section class="panel markets" aria-label="Инструменты">
+          <div class="panel-head"><h2><span data-icon="globe"></span>Обзор рынка</h2><button class="icon-button" id="refresh" type="button" aria-label="Обновить котировки" title="Обновить котировки"><span data-icon="refresh"></span></button></div>
+          <label class="search"><span data-icon="search"></span><input id="market-search" type="search" placeholder="Поиск инструмента" aria-label="Поиск инструмента"></label>
+          <div class="market-tabs" id="market-tabs" aria-label="Группа инструментов">
+            <button type="button" class="active" data-group="all" aria-pressed="true">Все</button>
+            <button type="button" data-group="Forex" aria-pressed="false">Forex</button>
+            <button type="button" data-group="Акции США" aria-pressed="false">США</button>
+            <button type="button" data-group="Мосбиржа" aria-pressed="false">Мосбиржа</button>
+          </div>
+          <div class="market-columns"><span>Инструмент</span><span>Цена / Изм.</span></div>
+          <div class="market-list" id="market-list"><p class="placeholder">Загрузка инструментов…</p></div>
+        </section>
+
+        <section class="panel chart-panel" aria-label="График цен">
+          <div class="instrument">
+            <div class="instrument-id"><span class="symbol-icon" id="current-icon">🇪🇺</span><div><h2 id="current-symbol">EUR/USD</h2><p id="current-name">Евро / Доллар США</p></div></div>
+            <div class="current-price"><strong id="chart-price">—</strong><span id="chart-change">—</span></div>
+          </div>
+          <div class="chart-toolbar">
+            <div class="periods" id="periods" aria-label="Таймфрейм">
+              <button type="button" data-period="5m" aria-pressed="false">5м</button>
+              <button type="button" data-period="15m" class="active" aria-pressed="true">15м</button>
+              <button type="button" data-period="1h" aria-pressed="false">1ч</button>
+              <button type="button" data-period="1d" aria-pressed="false">1д</button>
+            </div>
+            <span id="market-state" class="market-state"><i></i><span>Загрузка котировки</span></span>
+          </div>
+          <div class="chart-tools" aria-label="Инструменты графика">
+            <div class="chart-tool-group" role="group" aria-label="Масштаб">
+              <button type="button" class="icon-button" id="zoom-in" aria-label="Приблизить" title="Приблизить"><span data-icon="plus"></span></button>
+              <button type="button" class="icon-button" id="zoom-out" aria-label="Отдалить" title="Отдалить"><span data-icon="minus"></span></button>
+              <button type="button" class="icon-button" id="zoom-reset" aria-label="Сбросить вид" title="Сбросить вид"><span data-icon="fit"></span></button>
+            </div>
+            <div class="chart-tool-group" id="drawing-tools" role="group" aria-label="Линии">
+              <button type="button" class="icon-button" data-tool="horizontal" aria-pressed="false" aria-label="Горизонтальная линия" title="Горизонтальная линия"><span data-icon="horizontal"></span></button>
+              <button type="button" class="icon-button" data-tool="trend" aria-pressed="false" aria-label="Трендовая линия" title="Трендовая линия"><span data-icon="trend"></span></button>
+              <button type="button" class="icon-button" data-tool="erase" aria-pressed="false" aria-label="Удалить линию" title="Удалить линию"><span data-icon="eraser"></span></button>
+            </div>
+            <details class="indicator-menu" id="indicator-menu">
+              <summary><span data-icon="activity"></span>Индикаторы</summary>
+              <div class="indicator-options">
+                <label><input type="checkbox" data-indicator="sma"> SMA 20</label>
+                <label><input type="checkbox" data-indicator="ema"> EMA 50</label>
+                <label><input type="checkbox" data-indicator="rsi"> RSI 14</label>
+                <label><input type="checkbox" data-indicator="volume" checked> Объём</label>
+              </div>
+            </details>
+          </div>
+          <div class="chart-positions" id="chart-positions" aria-label="Открытые позиции на графике" hidden></div>
+          <div class="chart-wrap" id="chart-wrap">
+            <canvas id="chart" tabindex="0" aria-label="Свечной график. Колесо и клавиши плюс и минус меняют масштаб. Стрелки прокручивают график. Home сбрасывает вид."></canvas>
+            <p class="chart-message" id="chart-message">Загрузка графика…</p>
+            <div class="ohlc" id="ohlc"></div>
+          </div>
+          <p class="drawing-hint" id="drawing-hint" role="status" hidden></p>
+          <div class="chart-footer"><span id="data-source">Источник котировок</span><span id="quote-time">—</span></div>
+        </section>
+
+        <section class="panel ticket" aria-label="Новая заявка">
+          <div class="panel-head"><h2><span data-icon="ticket"></span>Новая заявка</h2></div>
+          <form id="trade-form">
+            <div class="direction" id="direction" aria-label="Направление">
+              <button type="button" class="buy active" data-side="buy" aria-pressed="true"><span data-icon="up"></span>Купить</button>
+              <button type="button" class="sell" data-side="sell" aria-pressed="false"><span data-icon="down"></span>Продать</button>
+            </div>
+            <label class="field">Тип заявки<select id="order-type"><option value="market">Рыночная</option><option value="limit">Лимитная</option><option value="stop">Стоп-заявка</option></select></label>
+            <label class="field">Объём<span class="quantity"><input id="quantity" type="number" step="any" min="0.000001" value="1000" required><span id="quantity-unit">ед. базовой валюты</span></span></label>
+            <label class="field" id="trigger-field" hidden>Цена срабатывания<input id="trigger" type="number" step="any" min="0.000001" placeholder="0.00"></label>
+            <details class="protection" id="protection">
+              <summary>Стоп-лосс и тейк-профит</summary>
+              <div class="protect-grid">
+                <label class="field">Стоп-лосс<input id="stop-loss" type="number" step="any" min="0.000001" placeholder="—"></label>
+                <label class="field">Тейк-профит<input id="take-profit" type="number" step="any" min="0.000001" placeholder="—"></label>
+              </div>
+            </details>
+            <dl class="order-summary">
+              <div><dt id="ticket-price-label">Последняя цена</dt><dd id="ticket-price">—</dd></div>
+              <div><dt>Требуемые средства</dt><dd id="ticket-margin">—</dd></div>
+              <div id="rate-row" hidden><dt>Курс пересчёта</dt><dd id="ticket-rate">—</dd></div>
+            </dl>
+            <details class="contract-details" id="ticket-contract" hidden>
+              <summary>Спецификация контракта</summary>
+              <p id="ticket-contract-name"></p>
+              <dl class="order-summary" id="ticket-contract-values"></dl>
+              <p class="contract-note">¹ Значения переноса приведены справочно.</p>
+            </details>
+            <button type="submit" class="submit buy" id="send-order" disabled>Купить EUR/USD</button>
+            <p class="ticket-note"><span data-icon="shield"></span>Исполняется на демо-счёте</p>
+            <p class="form-error" id="trade-error" role="alert" hidden></p>
+          </form>
+        </section>
+      </div>
+
+      <section class="panel portfolio" aria-label="Портфель">
+        <div class="portfolio-head">
+          <div class="portfolio-tabs" id="portfolio-tabs" aria-label="Данные счёта">
+            <button type="button" class="active" data-tab="positions" aria-pressed="true">Позиции <span id="positions-count">0</span></button>
+            <button type="button" data-tab="orders" aria-pressed="false">Заявки <span id="orders-count">0</span></button>
+            <button type="button" data-tab="history" aria-pressed="false">История</button>
+          </div>
+          <button type="button" id="export" class="secondary" hidden><span data-icon="download"></span>CSV</button>
+        </div>
+        <div id="portfolio-body"></div>
+      </section>
+      <footer class="terminal-footer"><span><i></i> Локальный терминал</span><span>Время графика · Europe/Saratov</span></footer>
+    </section>
+
+    <section id="accounts-view" class="view">
+      <div class="page-header">
+        <div><h1>Демо-счета</h1><p>Отдельные балансы, позиции и история сделок для каждой стратегии</p></div>
+        <button class="primary new-account" type="button"><span data-icon="plus"></span>Новый счёт</button>
+      </div>
+      <div class="accounts-grid" id="accounts-grid"></div>
+    </section>
+  </main>
+
+  <dialog id="new-account-dialog">
+    <form id="account-form">
+      <div class="dialog-head"><h2>Новый демо-счёт</h2><button id="dialog-close" class="icon-button" type="button" aria-label="Закрыть"><span data-icon="close"></span></button></div>
+      <label class="field">Название счёта<input id="account-name" required maxlength="60" placeholder="Например, Стратегия Forex"></label>
+      <div class="dialog-fields">
+        <label class="field">Начальный депозит<input id="account-deposit" type="number" min="0" step="any" required value="10000"></label>
+        <label class="field">Валюта счёта<input id="account-currency" list="currencies" required value="USD" minlength="3" maxlength="3" pattern="[A-Za-z]{3}" autocomplete="off"></label>
+        <datalist id="currencies"></datalist>
+      </div>
+      <p class="field-help">Введите трёхбуквенный код валюты, например USD, RUB или AED.</p>
+      <p class="form-error" id="account-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button type="submit" class="primary" id="create-account">Создать счёт</button></div>
+    </form>
+  </dialog>
+  <dialog id="edit-position-dialog" aria-labelledby="edit-position-title">
+    <form id="edit-position-form">
+      <div class="dialog-head"><h2 id="edit-position-title">Изменить позицию</h2><button id="edit-position-close" class="icon-button" type="button" aria-label="Закрыть"><span data-icon="close"></span></button></div>
+      <p class="position-context" id="edit-position-summary"></p>
+      <dl class="order-summary">
+        <div><dt>Цена входа</dt><dd id="edit-position-entry">—</dd></div>
+        <div><dt>Последняя цена</dt><dd id="edit-position-price">—</dd></div>
+      </dl>
+      <div class="position-fields">
+        <label class="field">Стоп-лосс<input id="edit-stop-loss" type="number" step="any" min="0" placeholder="Без уровня"></label>
+        <label class="field">Тейк-профит<input id="edit-take-profit" type="number" step="any" min="0" placeholder="Без уровня"></label>
+      </div>
+      <p class="field-help">Чтобы снять уровень, оставьте поле пустым.</p>
+      <p class="form-error" id="edit-position-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="secondary" id="edit-position-cancel">Отмена</button>
+        <button type="submit" class="primary" id="edit-position-save">Сохранить</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
