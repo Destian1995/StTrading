@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { byId, getQuote, getRate } from './market.mjs';
-import { contractPrice, executionPrice } from './contracts.mjs';
+import { contractPrice, executionPrice, priceFromPoints } from './public/contracts.js';
 
 export class TradeError extends Error {}
 
@@ -26,16 +26,30 @@ function profit(position, price, rate) {
   return (price - position.entry) * position.quantity * rate * direction(position.side);
 }
 
+function levelPrice(values, type, entry, instrument, side) {
+  const key = type + 'Points';
+  if (!Object.hasOwn(values, key)) return values[type] ?? null;
+  const points = values[key];
+  if (points === null) return null;
+  requireValue(Number.isSafeInteger(points), 'Укажите целое число пунктов.');
+  const price = priceFromPoints(entry, points, instrument.digits, side, type);
+  requireValue(price !== null, 'Измените расстояние в пунктах. Цена уровня должна быть положительной.');
+  return price;
+}
+
 function open(item, order, quote, conversion) {
   const entry = executionPrice(order, quote.price);
   const mark = executionPrice(order, quote.price, true);
+  const instrument = byId[order.symbol];
+  const stopLoss = levelPrice(order, 'stopLoss', entry, instrument, order.side);
+  const takeProfit = levelPrice(order, 'takeProfit', entry, instrument, order.side);
   const margin = order.quantity * quote.price * conversion.rate / (order.contract?.leverage ?? 1);
   requireValue(positive(margin), 'Стоимость сделки выходит за допустимые пределы.');
   requireValue(margin <= item.balance - reserved(item), `Недостаточно свободных средств. Требуется ${cashText(margin, item.currency)}.`);
-  requireValue(!order.stopLoss || (order.stopLoss - mark) * direction(order.side) < 0, 'Стоп-лосс находится по неверную сторону цены закрытия.');
-  requireValue(!order.takeProfit || (order.takeProfit - mark) * direction(order.side) > 0, 'Тейк-профит находится по неверную сторону цены закрытия.');
+  requireValue(!stopLoss || (stopLoss - mark) * direction(order.side) < 0, 'Стоп-лосс находится по неверную сторону цены закрытия.');
+  requireValue(!takeProfit || (takeProfit - mark) * direction(order.side) > 0, 'Тейк-профит находится по неверную сторону цены закрытия.');
   item.positions.unshift({
-    ...order, entry, entryQuoteTime: quote.time, opened: Date.now(), margin,
+    ...order, stopLoss, takeProfit, entry, entryQuoteTime: quote.time, opened: Date.now(), margin,
     entryRate: conversion.rate, entryRateDate: conversion.date,
   });
 }
@@ -196,6 +210,14 @@ export function ledger(file) {
         contract, trigger, stopLoss: body.stopLoss ?? null, takeProfit: body.takeProfit ?? null,
         created: Date.now(), startQuoteTime: quote.time,
       };
+      for (const level of ['stopLoss', 'takeProfit']) {
+        const key = level + 'Points';
+        if (!Object.hasOwn(body, key)) continue;
+        const points = body[key];
+        requireValue(points === null || (Number.isSafeInteger(points) && points > 0), 'В новой заявке расстояние должно быть положительным целым числом пунктов.');
+        order[key] = points;
+        order[level] = levelPrice(order, level, trigger ?? dealingPrice, instrument, order.side);
+      }
       requireValue([trigger, order.stopLoss, order.takeProfit].every(level => contractPrice(level, contract)), 'Цена должна соответствовать шагу контракта 0,00001.');
       const reference = trigger ?? executionPrice(order, quote.price, true);
       requireValue(order.stopLoss === null || (positive(order.stopLoss) && (order.stopLoss - reference) * direction(order.side) < 0), 'Проверьте цену стоп-лосса относительно цены входа.');
@@ -207,11 +229,15 @@ export function ledger(file) {
       });
       return order;
     },
-    async editPosition(id, { id: positionId, stopLoss, takeProfit, revision }) {
-      requireValue(stopLoss === null || positive(stopLoss), 'Введите положительную цену стоп-лосса или очистите поле.');
-      requireValue(takeProfit === null || positive(takeProfit), 'Введите положительную цену тейк-профита или очистите поле.');
+    async editPosition(id, data) {
+      const { id: positionId, revision } = data;
       const position = get(id).positions.find(row => row.id === positionId);
       requireValue(position, 'Позиция уже закрыта или отсутствует.');
+      const instrument = byId[position.symbol];
+      const stopLoss = levelPrice(data, 'stopLoss', position.entry, instrument, position.side);
+      const takeProfit = levelPrice(data, 'takeProfit', position.entry, instrument, position.side);
+      requireValue(stopLoss === null || positive(stopLoss), 'Введите положительную цену стоп-лосса или очистите поле.');
+      requireValue(takeProfit === null || positive(takeProfit), 'Введите положительную цену тейк-профита или очистите поле.');
       requireValue([stopLoss, takeProfit].every(level => contractPrice(level, position.contract)), 'Цена должна соответствовать шагу контракта 0,00001.');
       const stopChanged = stopLoss !== (position.stopLoss ?? null);
       const targetChanged = takeProfit !== (position.takeProfit ?? null);
@@ -230,7 +256,7 @@ export function ledger(file) {
         requireValue(quote?.executable, 'Для установки или переноса уровня нужна актуальная котировка открытого рынка.');
         const move = direction(position.side);
         const mark = executionPrice(position, quote.price, true);
-        const currentPrice = mark.toFixed(byId[position.symbol].digits);
+        const currentPrice = mark.toFixed(instrument.digits);
         if (checkStop) requireValue((stopLoss - mark) * move < 0,
           `Стоп-лосс должен быть ${move > 0 ? 'ниже' : 'выше'} текущей цены ${currentPrice}.`);
         if (checkTarget) requireValue((takeProfit - mark) * move > 0,
@@ -241,6 +267,10 @@ export function ledger(file) {
         const current = get(id, next).positions.find(row => row.id === positionId);
         current.stopLoss = stopLoss;
         current.takeProfit = takeProfit;
+        if (Object.hasOwn(data, 'stopLossPoints')) current.stopLossPoints = data.stopLossPoints;
+        else delete current.stopLossPoints;
+        if (Object.hasOwn(data, 'takeProfitPoints')) current.takeProfitPoints = data.takeProfitPoints;
+        else delete current.takeProfitPoints;
         if (stopChanged) current.stopLossQuoteTime = checkStop ? quote.time : null;
         if (targetChanged) current.takeProfitQuoteTime = checkTarget ? quote.time : null;
         current.protectionRevision = previousRevision + 1;

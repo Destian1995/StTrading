@@ -26,3 +26,18 @@ export function contractPrice(level, contract) {
   const ticks = level / contract.tickSize;
   return Math.abs(Math.round(ticks) - ticks) < 1e-6;
 }
+
+export function priceFromPoints(entry, points, digits, side, level) {
+  const scale = 10 ** digits;
+  const direction = side === 'buy' ? 1 : -1;
+  const offset = level === 'stopLoss' ? -points : points;
+  const ticks = Math.round(entry * scale) + offset * direction;
+  return Number.isSafeInteger(ticks) && ticks > 0 ? ticks / scale : null;
+}
+
+export function pointsFromPrice(entry, price, digits, side, level) {
+  const scale = 10 ** digits;
+  const direction = side === 'buy' ? 1 : -1;
+  const steps = (Math.round(price * scale) - Math.round(entry * scale)) * direction;
+  return level === 'stopLoss' ? -steps : steps;
+}

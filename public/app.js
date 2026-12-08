@@ -1,4 +1,5 @@
 import { candleChart } from './chart.js';
+import { executionPrice, pointsFromPrice, priceFromPoints } from './contracts.js';
 
 const $ = id => document.getElementById(id);
 const chart = candleChart($('chart'), $('ohlc'), $('drawing-hint'), $('drawing-tools'));
@@ -238,8 +239,7 @@ function renderTicket() {
   trigger.required = !market;
   $('trigger-field').hidden = market;
   const mid = quote?.price;
-  const side = state.side === 'buy' ? 1 : -1;
-  const dealing = contract && mid ? mid + contract.spreadPips * contract.pipSize / 2 * side : mid;
+  const dealing = Number.isFinite(mid) ? executionPrice({ side: state.side, contract }, mid) : null;
   const amount = market ? dealing : trigger.valueAsNumber;
   const marginPrice = market && contract ? mid : amount;
   const cost = Number.isFinite(marginPrice) && marginPrice > 0
@@ -263,6 +263,10 @@ function renderTicket() {
     ];
     $('ticket-contract-values').innerHTML = rows.map(([key, value]) => `<div><dt>${key}</dt><dd>${value}</dd></div>`).join('');
   }
+  if (item) {
+    $('ticket-point-size').textContent = `1 пункт = ${price(10 ** -item.digits, item)} ${item.currency}. Отсчёт от цены входа.`;
+    showLevelPrices('stop-loss', 'take-profit', amount, state.side, item);
+  }
   const button = $('send-order');
   button.className = 'submit ' + state.side;
   button.textContent = market ? `${state.side === 'buy' ? 'Купить' : 'Продать'} ${display(item)}` : 'Разместить заявку';
@@ -280,6 +284,17 @@ function renderMetrics() {
   $('pnl').textContent = estimate == null ? cash(item?.totalPnl, currency) : '≈ ' + cash(estimate, currency);
   $('pnl').className = tone(item?.totalPnl ?? estimate);
   for (const id of ['equity', 'pnl']) $(id).title = estimate == null ? '' : 'Оценка: для части позиций использован курс на момент входа.';
+}
+
+function showLevelPrices(stopId, targetId, entry, side, instrument) {
+  for (const [id, level] of [[stopId, 'stopLoss'], [targetId, 'takeProfit']]) {
+    const points = $(id).valueAsNumber;
+    const preview = $(id + '-preview');
+    const estimate = Number.isSafeInteger(points) && Number.isFinite(entry) && entry > 0
+      ? priceFromPoints(entry, points, instrument.digits, side, level) : null;
+    preview.hidden = estimate === null;
+    preview.textContent = estimate === null ? '' : `Цена ${price(estimate, instrument)}`;
+  }
 }
 
 function renderAccounts() {
@@ -501,7 +516,9 @@ $('trade-form').addEventListener('submit', async event => {
   const type = $('order-type').value;
   const data = {
     symbol: state.symbol, side: state.side, type, quantity: $('quantity').valueAsNumber,
-    trigger: $('trigger').valueAsNumber || null, stopLoss: $('stop-loss').valueAsNumber || null, takeProfit: $('take-profit').valueAsNumber || null,
+    trigger: $('trigger').valueAsNumber || null,
+    stopLossPoints: $('stop-loss').valueAsNumber || null,
+    takeProfitPoints: $('take-profit').valueAsNumber || null,
   };
   const fingerprint = JSON.stringify([id, data]);
   if (retryOrder?.fingerprint !== fingerprint) retryOrder = { fingerprint, id: crypto.randomUUID() };
@@ -544,12 +561,14 @@ function showPositionEditor(id) {
     return;
   }
   const instrument = instrumentFor(position.symbol);
-  editingPosition = { accountId: state.accountId, id, revision: position.protectionRevision ?? 0 };
+  editingPosition = { accountId: state.accountId, id, revision: position.protectionRevision ?? 0, position, instrument };
   $('edit-position-summary').textContent = `${display(instrument)} · ${directionText(position.side)} · Объём ${number.format(position.quantity)}`;
   $('edit-position-entry').textContent = price(position.entry, instrument);
   $('edit-position-price').textContent = price(position.price, instrument);
-  $('edit-stop-loss').value = position.stopLoss ?? '';
-  $('edit-take-profit').value = position.takeProfit ?? '';
+  $('edit-stop-loss').value = position.stopLoss == null ? '' : pointsFromPrice(position.entry, position.stopLoss, instrument.digits, position.side, 'stopLoss');
+  $('edit-take-profit').value = position.takeProfit == null ? '' : pointsFromPrice(position.entry, position.takeProfit, instrument.digits, position.side, 'takeProfit');
+  $('edit-point-size').textContent = `1 пункт = ${price(10 ** -instrument.digits, instrument)} ${instrument.currency}. Отсчёт от цены входа.`;
+  showLevelPrices('edit-stop-loss', 'edit-take-profit', position.entry, position.side, instrument);
   formError('edit-position-error');
   editDialog.showModal();
   $('edit-stop-loss').focus();
@@ -560,7 +579,11 @@ $('edit-position-cancel').addEventListener('click', () => editDialog.close());
 editDialog.addEventListener('cancel', event => {
   if ($('edit-position-save').disabled) event.preventDefault();
 });
-$('edit-position-form').addEventListener('input', () => formError('edit-position-error'));
+$('edit-position-form').addEventListener('input', () => {
+  formError('edit-position-error');
+  const { position, instrument } = editingPosition;
+  showLevelPrices('edit-stop-loss', 'edit-take-profit', position.entry, position.side, instrument);
+});
 $('edit-position-form').addEventListener('submit', async event => {
   event.preventDefault();
   if (!editingPosition || $('edit-position-save').disabled) return;
@@ -571,7 +594,7 @@ $('edit-position-form').addEventListener('submit', async event => {
   formError('edit-position-error');
   try {
     await api(`accounts/${accountId}/position-levels`, {
-      id, revision, stopLoss: value('edit-stop-loss'), takeProfit: value('edit-take-profit'),
+      id, revision, stopLossPoints: value('edit-stop-loss'), takeProfitPoints: value('edit-take-profit'),
     });
     editDialog.close();
     toast('Уровни позиции сохранены.');

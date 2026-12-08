@@ -286,10 +286,9 @@ export function candleChart(canvas, ohlc, hint, tools) {
     let max = Math.max(...candles.map(candle => candle.high), currentPrice ?? -Infinity, ...additional);
     const priceRange = Math.max(max - min, 10 ** -digits * 5);
     if (candles.length && offset === 0) {
-      const nearby = positions.map(position => position.entry)
-        .filter(entry => entry >= min - priceRange * .2 && entry <= max + priceRange * .2);
-      min = Math.min(min, ...nearby);
-      max = Math.max(max, ...nearby);
+      const levels = positions.flatMap(position => [position.entry, position.stopLoss, position.takeProfit]).filter(Number.isFinite);
+      min = Math.min(min, ...levels);
+      max = Math.max(max, ...levels);
     }
     const range = Math.max(max - min, priceRange);
     const high = max + range * .08;

@@ -113,9 +113,10 @@
             <details class="protection" id="protection">
               <summary>Стоп-лосс и тейк-профит</summary>
               <div class="protect-grid">
-                <label class="field">Стоп-лосс<input id="stop-loss" type="number" step="any" min="0.000001" placeholder="—"></label>
-                <label class="field">Тейк-профит<input id="take-profit" type="number" step="any" min="0.000001" placeholder="—"></label>
+                <label class="field">Стоп-лосс, пт<input id="stop-loss" type="number" step="1" min="1" placeholder="—"><small id="stop-loss-preview" class="level-preview" hidden></small></label>
+                <label class="field">Тейк-профит, пт<input id="take-profit" type="number" step="1" min="1" placeholder="—"><small id="take-profit-preview" class="level-preview" hidden></small></label>
               </div>
+              <p class="level-preview" id="ticket-point-size"></p>
             </details>
             <dl class="order-summary">
               <div><dt id="ticket-price-label">Последняя цена</dt><dd id="ticket-price">—</dd></div>
@@ -181,10 +182,11 @@
         <div><dt>Последняя цена</dt><dd id="edit-position-price">—</dd></div>
       </dl>
       <div class="position-fields">
-        <label class="field">Стоп-лосс<input id="edit-stop-loss" type="number" step="any" min="0" placeholder="Без уровня"></label>
-        <label class="field">Тейк-профит<input id="edit-take-profit" type="number" step="any" min="0" placeholder="Без уровня"></label>
+        <label class="field">Стоп-лосс, пунктов<input id="edit-stop-loss" type="number" step="1" placeholder="Без уровня"><small id="edit-stop-loss-preview" class="level-preview" hidden></small></label>
+        <label class="field">Тейк-профит, пунктов<input id="edit-take-profit" type="number" step="1" placeholder="Без уровня"><small id="edit-take-profit-preview" class="level-preview" hidden></small></label>
       </div>
-      <p class="field-help">Чтобы снять уровень, оставьте поле пустым.</p>
+      <p class="field-help" id="edit-point-size"></p>
+      <p class="field-help">Пустое поле снимает уровень. Введите 0 для цены входа или отрицательное число, чтобы перенести уровень через неё.</p>
       <p class="form-error" id="edit-position-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button type="button" class="secondary" id="edit-position-cancel">Отмена</button>

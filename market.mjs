@@ -1,4 +1,4 @@
-import { eurusdStandardRub } from './contracts.mjs';
+import { eurusdStandardRub } from './public/contracts.js';
 
 export const instruments = [
   { id: 'EURUSD', name: 'Евро / Доллар США', icon: '🇪🇺', feed: 'EURUSD=X', currency: 'USD', digits: 5, group: 'Forex', contract: eurusdStandardRub },
